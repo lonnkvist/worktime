@@ -12,6 +12,21 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ErrorLog.Write(e.Exception);
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayContext());
+
+        TrayContext tray;
+        try
+        {
+            tray = new TrayContext();
+        }
+        catch (Exception e)
+        {
+            // Startup is the one place a failure means nothing gets tracked at all: say so instead of exiting silently.
+            ErrorLog.Write(e);
+            MessageBox.Show($"WorkTime could not start, so no time is being tracked.\n\n{e.Message}",
+                "WorkTime", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        Application.Run(tray);
     }
 }
