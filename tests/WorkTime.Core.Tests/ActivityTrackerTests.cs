@@ -155,6 +155,32 @@ public class ActivityTrackerTests
     }
 
     [Fact]
+    public void Clock_jump_while_active_breaks_the_interval_at_the_expected_time()
+    {
+        var tracker = StartedTracker();
+        var jumpedTo = At(10).AddDays(1);
+
+        Assert.Equal(
+            [new StateChange(At(10), ActivityState.Away, "clock"), new StateChange(jumpedTo, ActivityState.Active, "clock")],
+            tracker.ClockChanged(expectedNow: At(10), now: jumpedTo));
+        Assert.Equal(ActivityState.Active, tracker.State);
+    }
+
+    [Fact]
+    public void Small_clock_correction_is_ignored()
+        => Assert.Empty(StartedTracker().ClockChanged(expectedNow: At(10), now: At(10, 1)));
+
+    [Fact]
+    public void After_clock_set_back_changes_use_the_new_time()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(10).AddDays(1), lastInput: At(10).AddDays(1));
+        tracker.ClockChanged(expectedNow: At(10).AddDays(1), now: At(10));
+
+        Assert.Equal(new StateChange(At(10, 5), ActivityState.Active, "unlock"), tracker.Unlock(At(10, 5)));
+    }
+
+    [Fact]
     public void Exit_goes_away_and_ends_tracking()
     {
         var tracker = StartedTracker();

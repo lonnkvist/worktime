@@ -17,13 +17,17 @@ public static class WeekCalculator
         return new WeekSummary(monday, ISOWeek.GetWeekOfYear(mondayAsDateTime), ISOWeek.GetYear(mondayAsDateTime), days);
     }
 
-    /// <summary>Active time within <paramref name="day"/>, from local midnight to the next local midnight in <paramref name="zone"/>.</summary>
+    /// <summary>
+    /// Active time within <paramref name="day"/>, from local midnight to the next local midnight in <paramref name="zone"/>,
+    /// in whole minutes, so the days shown add up to the week's total.
+    /// </summary>
     public static TimeSpan ForDay(DateOnly day, IReadOnlyList<Interval> intervals, TimeZoneInfo zone)
     {
         var dayStart = LocalMidnight(day, zone);
         var dayEnd = LocalMidnight(day.AddDays(1), zone);
 
-        return intervals.Aggregate(TimeSpan.Zero, (sum, interval) => sum + Overlap(interval, dayStart, dayEnd));
+        var active = intervals.Aggregate(TimeSpan.Zero, (sum, interval) => sum + Overlap(interval, dayStart, dayEnd));
+        return TimeSpan.FromMinutes(Math.Floor(active.TotalMinutes));
     }
 
     private static TimeSpan Overlap(Interval interval, DateTimeOffset start, DateTimeOffset end)

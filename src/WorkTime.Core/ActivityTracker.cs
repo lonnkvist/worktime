@@ -73,6 +73,25 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         return Transition(lastInput, resumed ? "resume" : _idle ? "idle" : "input");
     }
 
+    /// <summary>
+    /// The system clock was changed. <paramref name="expectedNow"/> is the time on the old clock. If active,
+    /// the interval is closed on the old clock and reopened on the new one, so the jump itself is not counted.
+    /// Later changes are no longer held back by timestamps from the old clock.
+    /// </summary>
+    public IReadOnlyList<StateChange> ClockChanged(DateTimeOffset expectedNow, DateTimeOffset now)
+    {
+        if (_exited || (now - expectedNow).Duration() <= ClockJump.Threshold)
+            return [];
+
+        _lastChangeAt = DateTimeOffset.MinValue;
+        if (State != ActivityState.Active)
+            return [];
+
+        var closeOnOldClock = new StateChange(expectedNow, ActivityState.Away, "clock");
+        _lastChangeAt = now;
+        return [closeOnOldClock, new StateChange(now, ActivityState.Active, "clock")];
+    }
+
     public StateChange? Exit(DateTimeOffset at)
     {
         if (_exited)

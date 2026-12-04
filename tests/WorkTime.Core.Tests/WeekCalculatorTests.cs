@@ -62,4 +62,19 @@ public class WeekCalculatorTests
 
         Assert.Equal(TimeSpan.FromHours(9.5), WeekCalculator.For(new DateOnly(2026, 12, 4), intervals, Oslo.Zone).Total);
     }
+
+    [Fact]
+    public void Days_are_whole_minutes_so_they_add_up_to_the_total()
+    {
+        Interval[] intervals =
+        [
+            new(new(2026, 11, 30, 8, 0, 0, Cet), new(2026, 11, 30, 9, 0, 40, Cet)),
+            new(new(2026, 12, 1, 8, 0, 0, Cet), new(2026, 12, 1, 9, 0, 40, Cet)),
+        ];
+
+        var week = WeekCalculator.For(new DateOnly(2026, 12, 4), intervals, Oslo.Zone);
+
+        Assert.Equal(TimeSpan.FromHours(1), week.Days[0].Active);
+        Assert.Equal(TimeSpan.FromHours(2), week.Total);
+    }
 }

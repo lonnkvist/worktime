@@ -28,8 +28,26 @@ public class ActiveIntervalsTests
             ActiveIntervals.From([Active(At(8))], At(9, 30)));
 
     [Fact]
-    public void Earlier_stamped_line_counts_as_happening_when_written()
-        => Assert.Empty(ActiveIntervals.From([Away(At(12)), Active(At(8))], At(8, 30)));
+    public void Large_backward_step_starts_a_new_timeline()
+        => Assert.Equal(
+            [new Interval(At(8), At(8, 30))],
+            ActiveIntervals.From([Away(At(12)), Active(At(8))], At(8, 30)));
+
+    [Fact]
+    public void Small_backward_step_is_clamped_to_the_previous_line()
+        => Assert.Empty(ActiveIntervals.From([Active(At(10)), Away(At(9, 59))], At(10).AddHours(21)));
+
+    [Fact]
+    public void Future_stamped_line_does_not_freeze_later_intervals()
+    {
+        var tomorrow = At(10).AddDays(1);
+        var intervals = ActiveIntervals.From(
+            [Active(At(8)), Away(At(9)), Active(tomorrow), Away(tomorrow.AddMinutes(5)), Active(At(10, 40)), Away(At(11, 40))],
+            At(12));
+
+        Assert.Contains(new Interval(At(10, 40), At(11, 40)), intervals);
+        Assert.Equal(TimeSpan.FromMinutes(125), intervals.Aggregate(TimeSpan.Zero, (sum, i) => sum + i.Duration));
+    }
 
     [Fact]
     public void Clock_set_back_while_active_does_not_leave_interval_open()
@@ -40,12 +58,12 @@ public class ActiveIntervalsTests
     }
 
     [Fact]
-    public void Clock_set_back_never_yields_negative_duration_or_overcounts()
+    public void Clock_set_back_never_yields_negative_duration_and_counts_time_after_the_jump()
     {
         var intervals = ActiveIntervals.From([Active(At(10)), Away(At(9)), Active(At(9, 30))], At(11));
 
         Assert.All(intervals, interval => Assert.True(interval.Duration >= TimeSpan.Zero));
-        Assert.Equal(TimeSpan.FromHours(1), intervals.Aggregate(TimeSpan.Zero, (sum, i) => sum + i.Duration));
+        Assert.Equal(TimeSpan.FromMinutes(90), intervals.Aggregate(TimeSpan.Zero, (sum, i) => sum + i.Duration));
     }
 
     [Fact]
