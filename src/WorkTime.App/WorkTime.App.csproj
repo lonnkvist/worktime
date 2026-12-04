@@ -7,6 +7,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>WorkTime</AssemblyName>
     <RootNamespace>WorkTime.App</RootNamespace>
+    <!-- Generated from ClockIcon.Draw by tools/MakeIcon.cs; rerun it after changing the drawing. -->
+    <ApplicationIcon>clock.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

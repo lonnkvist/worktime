@@ -3,29 +3,19 @@ using System.Runtime.InteropServices;
 
 namespace WorkTime.App;
 
-/// <summary>A clock face drawn at the tray's icon size: white face with a dark rim, so it reads on light and dark taskbars.</summary>
-internal static partial class ClockIcon
+/// <summary>
+/// The clock face used for the tray and, through tools/MakeIcon.cs, for the exe. A dark rim keeps it readable
+/// on light and dark taskbars. Over the daily limit the face turns red with white hands.
+/// </summary>
+public static partial class ClockIcon
 {
-    public static Icon Create()
+    private static readonly Color Ink = Color.FromArgb(32, 32, 32);
+    private static readonly Color Red = Color.FromArgb(211, 47, 47);
+
+    /// <summary>A tray icon at the current small-icon size.</summary>
+    public static Icon Create(bool overLimit)
     {
-        var size = SystemInformation.SmallIconSize.Width;
-        using var bitmap = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            var rim = Math.Max(1f, size / 12f);
-            var face = new RectangleF(rim / 2, rim / 2, size - rim - 1, size - rim - 1);
-            using var rimPen = new Pen(Color.FromArgb(32, 32, 32), rim);
-            g.FillEllipse(Brushes.White, face);
-            g.DrawEllipse(rimPen, face);
-
-            var centre = new PointF(size / 2f, size / 2f);
-            using var hands = new Pen(Color.FromArgb(32, 32, 32), rim) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            g.DrawLine(hands, centre, new PointF(centre.X, size * 0.22f));
-            g.DrawLine(hands, centre, new PointF(size * 0.72f, centre.Y));
-        }
-
+        using var bitmap = Draw(SystemInformation.SmallIconSize.Width, overLimit);
         var handle = bitmap.GetHicon();
         try
         {
@@ -35,6 +25,27 @@ internal static partial class ClockIcon
         {
             DestroyIcon(handle);
         }
+    }
+
+    public static Bitmap Draw(int size, bool overLimit)
+    {
+        var bitmap = new Bitmap(size, size);
+        using var g = Graphics.FromImage(bitmap);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var stroke = Math.Max(1f, size / 12f);
+        var face = new RectangleF(stroke / 2, stroke / 2, size - stroke - 1, size - stroke - 1);
+        using var faceBrush = new SolidBrush(overLimit ? Red : Color.White);
+        using var rimPen = new Pen(Ink, stroke);
+        g.FillEllipse(faceBrush, face);
+        g.DrawEllipse(rimPen, face);
+
+        var centre = new PointF(size / 2f, size / 2f);
+        using var hands = new Pen(overLimit ? Color.White : Ink, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(hands, centre, new PointF(centre.X, size * 0.22f));
+        g.DrawLine(hands, centre, new PointF(size * 0.72f, centre.Y));
+
+        return bitmap;
     }
 
     [LibraryImport("user32.dll")]

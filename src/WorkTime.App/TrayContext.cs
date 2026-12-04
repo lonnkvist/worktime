@@ -22,6 +22,8 @@ internal sealed class TrayContext : ApplicationContext
     private DateTimeOffset _referenceWall;
     private long _referenceTimestamp;
 
+    private bool _overLimit;
+
     public TrayContext()
     {
         _writer = new PendingWriter(_store.Append);
@@ -39,7 +41,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => _autostartItem.Checked = Autostart.IsEnabled;
 
-        _icon = new NotifyIcon { Icon = ClockIcon.Create(), ContextMenuStrip = menu, Visible = true };
+        _icon = new NotifyIcon { Icon = ClockIcon.Create(_overLimit), ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += OnIconClick;
 
         var now = DateTimeOffset.Now;
@@ -75,7 +77,9 @@ internal sealed class TrayContext : ApplicationContext
                 _store.WriteHeartbeat(beat);
 
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
-            _icon.Text = $"Today {Formatting.HoursMinutes(WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone))}";
+            var todayActive = WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone);
+            _icon.Text = $"Today {Formatting.HoursMinutes(todayActive)}";
+            ShowOverLimit(DailyLimit.IsExceeded(todayActive));
 
             if (_popup.Visible)
                 _popup.Render(now);
@@ -141,10 +145,22 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     // The icon is drawn at the current small-icon size; redraw it when the display changes.
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => ReplaceIcon();
+
+    // Red once today goes over the daily limit; redrawn only when that changes, not every poll.
+    private void ShowOverLimit(bool overLimit)
+    {
+        if (overLimit == _overLimit)
+            return;
+
+        _overLimit = overLimit;
+        ReplaceIcon();
+    }
+
+    private void ReplaceIcon()
     {
         var old = _icon.Icon;
-        _icon.Icon = ClockIcon.Create();
+        _icon.Icon = ClockIcon.Create(_overLimit);
         old?.Dispose();
     }
 
