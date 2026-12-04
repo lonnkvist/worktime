@@ -62,8 +62,10 @@ use only, not timesheets.
 | `GetLastInputInfo`, polled every 30 s  | idle >= 5 min / input  | away (idle) / active (input)  |
 | `SystemEvents.SessionEnding`, app exit | logoff / shutdown / exit | away (exit)                 |
 
-Idle-away is timestamped at the **last input time**, not at detection time,
-so the 5 minutes of idle are not counted. Only state *changes* are written,
+Idle-away, lock and sleep are timestamped at the **last input time**, not at
+detection time, so idle minutes before an idle-away or an automatic lock or
+sleep are not counted (decided 2026-12-04). No change is ever stamped earlier
+than the previous one. Only state *changes* are written,
 so repeated events do nothing.
 
 ### Storage

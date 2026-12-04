@@ -84,26 +84,28 @@ internal sealed class TrayContext : ApplicationContext
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
+        var now = DateTimeOffset.Now;
         switch (e.Reason)
         {
             case SessionSwitchReason.SessionLock:
-                Record(_tracker.Lock(DateTimeOffset.Now));
+                Record(_tracker.Lock(now, NativeIdle.LastInput(now)));
                 break;
             case SessionSwitchReason.SessionUnlock:
-                Record(_tracker.Unlock(DateTimeOffset.Now));
+                Record(_tracker.Unlock(now));
                 break;
         }
     }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
+        var now = DateTimeOffset.Now;
         switch (e.Mode)
         {
             case PowerModes.Suspend:
-                Record(_tracker.Suspend(DateTimeOffset.Now));
+                Record(_tracker.Suspend(now, NativeIdle.LastInput(now)));
                 break;
             case PowerModes.Resume:
-                Record(_tracker.Resume(DateTimeOffset.Now));
+                Record(_tracker.Resume(now));
                 break;
         }
     }

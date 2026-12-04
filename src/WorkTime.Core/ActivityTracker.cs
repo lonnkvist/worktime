@@ -27,10 +27,11 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         return Transition(at, "start");
     }
 
-    public StateChange? Lock(DateTimeOffset at)
+    /// <summary>Stamped at the last input, so idle minutes before an automatic lock are not counted.</summary>
+    public StateChange? Lock(DateTimeOffset at, DateTimeOffset lastInput)
     {
         _locked = true;
-        return Transition(at, "lock");
+        return Transition(Earliest(at, lastInput), "lock");
     }
 
     public StateChange? Unlock(DateTimeOffset at)
@@ -40,10 +41,11 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         return Transition(at, "unlock");
     }
 
-    public StateChange? Suspend(DateTimeOffset at)
+    /// <summary>Stamped at the last input, so idle minutes before an automatic sleep are not counted.</summary>
+    public StateChange? Suspend(DateTimeOffset at, DateTimeOffset lastInput)
     {
         _asleep = true;
-        return Transition(at, "sleep");
+        return Transition(Earliest(at, lastInput), "sleep");
     }
 
     public StateChange? Resume(DateTimeOffset at)
@@ -72,6 +74,8 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         _exited = true;
         return change;
     }
+
+    private static DateTimeOffset Earliest(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
 
     private StateChange? Transition(DateTimeOffset at, string reason)
     {
