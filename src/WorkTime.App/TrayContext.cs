@@ -37,7 +37,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => _autostartItem.Checked = Autostart.IsEnabled;
 
-        _icon = new NotifyIcon { Icon = SystemIcons.Information, ContextMenuStrip = menu, Visible = true };
+        _icon = new NotifyIcon { Icon = ClockIcon.Create(), ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += OnIconClick;
 
         Record(_tracker.Start(DateTimeOffset.Now));
