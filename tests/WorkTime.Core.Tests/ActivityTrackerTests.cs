@@ -1,0 +1,104 @@
+namespace WorkTime.Core.Tests;
+
+public class ActivityTrackerTests
+{
+    private static DateTimeOffset At(int hour, int minute = 0, int second = 0)
+        => new(2026, 12, 4, hour, minute, second, TimeSpan.FromHours(1));
+
+    private static ActivityTracker StartedTracker()
+    {
+        var tracker = new ActivityTracker(ActivityTracker.DefaultIdleThreshold);
+        tracker.Start(At(8));
+        return tracker;
+    }
+
+    [Fact]
+    public void Start_goes_active()
+        => Assert.Equal(
+            new StateChange(At(8), ActivityState.Active, "start"),
+            new ActivityTracker(ActivityTracker.DefaultIdleThreshold).Start(At(8)));
+
+    [Fact]
+    public void Lock_then_unlock()
+    {
+        var tracker = StartedTracker();
+
+        Assert.Equal(new StateChange(At(9), ActivityState.Away, "lock"), tracker.Lock(At(9)));
+        Assert.Equal(new StateChange(At(10), ActivityState.Active, "unlock"), tracker.Unlock(At(10)));
+    }
+
+    [Fact]
+    public void Second_lock_returns_null()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(9));
+
+        Assert.Null(tracker.Lock(At(9, 1)));
+    }
+
+    [Fact]
+    public void Idle_away_is_stamped_at_last_input()
+        => Assert.Equal(
+            new StateChange(At(8, 4), ActivityState.Away, "idle"),
+            StartedTracker().IdleCheck(At(8, 10), lastInput: At(8, 4)));
+
+    [Fact]
+    public void Under_threshold_stays_active()
+        => Assert.Null(StartedTracker().IdleCheck(At(8, 10), lastInput: At(8, 6)));
+
+    [Fact]
+    public void Input_after_idle_goes_active_at_input_time()
+    {
+        var tracker = StartedTracker();
+        tracker.IdleCheck(At(8, 10), lastInput: At(8, 4));
+
+        Assert.Equal(
+            new StateChange(At(8, 19, 30), ActivityState.Active, "input"),
+            tracker.IdleCheck(At(8, 20), lastInput: At(8, 19, 30)));
+    }
+
+    [Fact]
+    public void Resume_without_lock_goes_active()
+    {
+        var tracker = StartedTracker();
+
+        Assert.Equal(new StateChange(At(12), ActivityState.Away, "sleep"), tracker.Suspend(At(12)));
+        Assert.Equal(new StateChange(At(13), ActivityState.Active, "resume"), tracker.Resume(At(13)));
+    }
+
+    [Fact]
+    public void Resume_while_locked_stays_away()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(12));
+
+        Assert.Null(tracker.Suspend(At(12, 1)));
+        Assert.Null(tracker.Resume(At(13)));
+        Assert.Equal(new StateChange(At(13, 1), ActivityState.Active, "unlock"), tracker.Unlock(At(13, 1)));
+    }
+
+    [Fact]
+    public void Idle_check_while_locked_does_nothing()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(9));
+
+        Assert.Null(tracker.IdleCheck(At(9, 30), lastInput: At(9)));
+        Assert.Equal(ActivityState.Away, tracker.State);
+    }
+
+    [Fact]
+    public void Exit_goes_away_and_ends_tracking()
+    {
+        var tracker = StartedTracker();
+
+        Assert.Equal(new StateChange(At(17), ActivityState.Away, "exit"), tracker.Exit(At(17)));
+        Assert.Null(tracker.Start(At(17, 1)));
+        Assert.Null(tracker.Lock(At(17, 2)));
+        Assert.Null(tracker.Unlock(At(17, 3)));
+        Assert.Null(tracker.Suspend(At(17, 4)));
+        Assert.Null(tracker.Resume(At(17, 5)));
+        Assert.Null(tracker.IdleCheck(At(17, 30), lastInput: At(17, 29)));
+        Assert.Null(tracker.Exit(At(17, 31)));
+    }
+}
