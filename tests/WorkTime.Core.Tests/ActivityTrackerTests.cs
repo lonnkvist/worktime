@@ -103,6 +103,37 @@ public class ActivityTrackerTests
     }
 
     [Fact]
+    public void Input_after_suspend_counts_as_resume_when_the_resume_event_is_missed()
+    {
+        var tracker = StartedTracker();
+        tracker.Suspend(At(12), lastInput: At(12));
+
+        Assert.Equal(
+            new StateChange(At(13), ActivityState.Active, "resume"),
+            tracker.IdleCheck(At(13, 0, 30), lastInput: At(13)));
+    }
+
+    [Fact]
+    public void Unlock_after_a_missed_resume_goes_active()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(12), lastInput: At(12));
+        tracker.Suspend(At(12, 1), lastInput: At(12));
+
+        Assert.Equal(new StateChange(At(13), ActivityState.Active, "unlock"), tracker.Unlock(At(13)));
+    }
+
+    [Fact]
+    public void Input_before_suspend_does_not_count_as_resume()
+    {
+        var tracker = StartedTracker();
+        tracker.Suspend(At(12), lastInput: At(11, 59));
+
+        Assert.Null(tracker.IdleCheck(At(12, 0, 30), lastInput: At(11, 59)));
+        Assert.Equal(ActivityState.Away, tracker.State);
+    }
+
+    [Fact]
     public void Resume_while_locked_stays_away()
     {
         var tracker = StartedTracker();

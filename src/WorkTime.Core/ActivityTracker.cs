@@ -12,7 +12,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
     private bool _running;
     private bool _exited;
     private bool _locked;
-    private bool _asleep;
+    private DateTimeOffset? _asleepSince;
     private bool _idle;
     private DateTimeOffset _lastChangeAt = DateTimeOffset.MinValue;
 
@@ -34,9 +34,11 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         return Transition(Earliest(at, lastInput), "lock");
     }
 
+    /// <summary>Unlocking also proves the machine is awake, in case the resume event was missed.</summary>
     public StateChange? Unlock(DateTimeOffset at)
     {
         _locked = false;
+        _asleepSince = null;
         _idle = false;
         return Transition(at, "unlock");
     }
@@ -44,24 +46,31 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
     /// <summary>Stamped at the last input, so idle minutes before an automatic sleep are not counted.</summary>
     public StateChange? Suspend(DateTimeOffset at, DateTimeOffset lastInput)
     {
-        _asleep = true;
+        _asleepSince = at;
         return Transition(Earliest(at, lastInput), "sleep");
     }
 
     public StateChange? Resume(DateTimeOffset at)
     {
-        _asleep = false;
+        _asleepSince = null;
         return Transition(at, "resume");
     }
 
-    /// <summary>Idle changes are stamped at <paramref name="lastInput"/>: when idling began, or the input that ended it.</summary>
+    /// <summary>
+    /// Idle changes are stamped at <paramref name="lastInput"/>: when idling began, or the input that ended it.
+    /// Input after a suspend means the machine is awake again, even if the resume event was missed.
+    /// </summary>
     public StateChange? IdleCheck(DateTimeOffset now, DateTimeOffset lastInput)
     {
-        if (!_running || _locked || _asleep)
+        var resumed = _asleepSince is { } suspendedAt && lastInput > suspendedAt;
+        if (resumed)
+            _asleepSince = null;
+
+        if (!_running || _locked || _asleepSince is not null)
             return null;
 
         _idle = now - lastInput >= idleThreshold;
-        return Transition(lastInput, _idle ? "idle" : "input");
+        return Transition(lastInput, resumed ? "resume" : _idle ? "idle" : "input");
     }
 
     public StateChange? Exit(DateTimeOffset at)
@@ -82,7 +91,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         if (_exited)
             return null;
 
-        var derived = _running && !_locked && !_asleep && !_idle ? ActivityState.Active : ActivityState.Away;
+        var derived = _running && !_locked && _asleepSince is null && !_idle ? ActivityState.Active : ActivityState.Away;
         if (derived == State)
             return null;
 
