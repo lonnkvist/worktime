@@ -14,6 +14,7 @@ internal sealed class WeekPopup : Form
     private readonly Label _total = new() { AutoSize = true, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
 
     private DateOnly _shownDay;
+    private DateOnly _renderedToday;
     private DateTimeOffset _hiddenAt;
 
     public WeekPopup(Func<DateOnly, DateTimeOffset, WeekSummary> summarize)
@@ -58,6 +59,23 @@ internal sealed class WeekPopup : Form
         layout.Controls.Add(rows);
         Controls.Add(layout);
 
+        // Alt+F4 would close, and so dispose, the form; hide it instead so the tray can show it again.
+        FormClosing += (_, e) =>
+        {
+            if (e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
+
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape)
+                Hide();
+        };
+
         Deactivate += (_, _) =>
         {
             _hiddenAt = DateTimeOffset.Now;
@@ -84,6 +102,12 @@ internal sealed class WeekPopup : Form
     public void Render(DateTimeOffset now)
     {
         var today = Today(now);
+
+        // Left open across midnight: keep following today rather than staying on yesterday's week.
+        if (_shownDay == _renderedToday)
+            _shownDay = today;
+        _renderedToday = today;
+
         var week = _summarize(_shownDay, now);
 
         _header.Text = $"Week {week.IsoWeek}, {week.IsoYear}";

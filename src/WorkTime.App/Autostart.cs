@@ -17,6 +17,16 @@ internal static class Autostart
         }
     }
 
+    /// <summary>The exe the Run entry points at, or null when autostart is off.</summary>
+    public static string? TargetPath
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
+            return (key?.GetValue(ValueName) as string)?.Trim('"');
+        }
+    }
+
     public static void Enable(string exePath)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);

@@ -18,14 +18,16 @@ internal sealed class TrayContext : ApplicationContext
     private readonly WeekPopup _popup;
     private readonly Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
 
+    // Wall-clock time paired with a monotonic timestamp, to tell what the old clock would read after a time change.
+    private DateTimeOffset _referenceWall;
+    private long _referenceTimestamp;
+
     public TrayContext()
     {
         _writer = new PendingWriter(_store.Append);
 
-        var firstRun = !File.Exists(_store.LogPath);
         _store.RecoverAfterCrash();
-        if (firstRun && Environment.ProcessPath is { } exePath)
-            Autostart.Enable(exePath);
+        SetUpAutostart();
 
         _popup = new WeekPopup(Summarize);
 
@@ -40,11 +42,17 @@ internal sealed class TrayContext : ApplicationContext
         _icon = new NotifyIcon { Icon = ClockIcon.Create(), ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += OnIconClick;
 
-        Record(_tracker.Start(DateTimeOffset.Now));
+        var now = DateTimeOffset.Now;
+        ResetClockReference(now);
+        Record(_tracker.Start(now));
 
+        // Subscribed after the popup and menu exist, so the WinForms synchronization context is installed
+        // and these handlers run on the UI thread.
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionEnded += OnSessionEnded;
+        SystemEvents.TimeChanged += OnTimeChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
         _timer.Tick += (_, _) => Poll();
         _timer.Start();
@@ -54,14 +62,17 @@ internal sealed class TrayContext : ApplicationContext
     private void Poll()
     {
         var now = DateTimeOffset.Now;
+        var lastInput = NativeIdle.LastInput(now);
         _writer.Flush();
-        Record(_tracker.IdleCheck(now, NativeIdle.LastInput(now)));
+        Record(_tracker.IdleCheck(now, lastInput));
+        ResetClockReference(now);
 
         // The log or heartbeat can be briefly locked (backup, antivirus, opened in an editor): skip this poll's
         // heartbeat or tooltip and try again on the next one; failed state changes wait in the PendingWriter.
         try
         {
-            _store.WriteHeartbeat(now);
+            if (Heartbeat.ValueFor(_tracker.State, _writer.PendingCount, now, lastInput) is { } beat)
+                _store.WriteHeartbeat(beat);
 
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
             _icon.Text = $"Today {Formatting.HoursMinutes(WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone))}";
@@ -105,6 +116,7 @@ internal sealed class TrayContext : ApplicationContext
                 Record(_tracker.Suspend(now, NativeIdle.LastInput(now)));
                 break;
             case PowerModes.Resume:
+                ResetClockReference(now);
                 Record(_tracker.Resume(now));
                 break;
         }
@@ -113,10 +125,55 @@ internal sealed class TrayContext : ApplicationContext
     // SessionEnded, not SessionEnding: a shutdown another app vetoes must not end tracking.
     private void OnSessionEnded(object? sender, SessionEndedEventArgs e) => Record(_tracker.Exit(DateTimeOffset.Now));
 
+    private void OnTimeChanged(object? sender, EventArgs e)
+    {
+        var now = DateTimeOffset.Now;
+        var expectedNow = _referenceWall + Stopwatch.GetElapsedTime(_referenceTimestamp);
+        foreach (var change in _tracker.ClockChanged(expectedNow, now))
+            Record(change);
+        ResetClockReference(now);
+    }
+
+    private void ResetClockReference(DateTimeOffset now)
+    {
+        _referenceWall = now;
+        _referenceTimestamp = Stopwatch.GetTimestamp();
+    }
+
+    // The icon is drawn at the current small-icon size; redraw it when the display changes.
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        var old = _icon.Icon;
+        _icon.Icon = ClockIcon.Create();
+        old?.Dispose();
+    }
+
     private void OnIconClick(object? sender, MouseEventArgs e)
     {
         if (e.Button == MouseButtons.Left)
             _popup.Toggle(DateTimeOffset.Now);
+    }
+
+    /// <summary>
+    /// Turns autostart on the first time WorkTime ever runs (an "initialised" marker, so deleting the log to
+    /// reset the data doesn't override a choice to turn it off), and repoints it if its target exe is gone.
+    /// </summary>
+    private static void SetUpAutostart()
+    {
+        if (Environment.ProcessPath is not { } exePath)
+            return;
+
+        var marker = Path.Combine(EventStore.DefaultDirectory, "initialised");
+        if (!File.Exists(marker))
+        {
+            Autostart.Enable(exePath);
+            Directory.CreateDirectory(EventStore.DefaultDirectory);
+            File.WriteAllText(marker, "");
+        }
+        else if (Autostart.TargetPath is { } target && !File.Exists(target))
+        {
+            Autostart.Enable(exePath);
+        }
     }
 
     private void ToggleAutostart()
@@ -130,7 +187,7 @@ internal sealed class TrayContext : ApplicationContext
     private static void OpenDataFolder()
     {
         Directory.CreateDirectory(EventStore.DefaultDirectory);
-        Process.Start("explorer.exe", EventStore.DefaultDirectory);
+        Process.Start(new ProcessStartInfo(EventStore.DefaultDirectory) { UseShellExecute = true });
     }
 
     protected override void ExitThreadCore()
@@ -140,9 +197,12 @@ internal sealed class TrayContext : ApplicationContext
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.SessionEnded -= OnSessionEnded;
+        SystemEvents.TimeChanged -= OnTimeChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
 
         _timer.Dispose();
         _icon.Visible = false;
+        _icon.Icon?.Dispose();
         _icon.Dispose();
         _popup.Dispose();
 
