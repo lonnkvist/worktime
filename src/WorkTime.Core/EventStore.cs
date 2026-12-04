@@ -14,7 +14,7 @@ public sealed class EventStore(string directory)
     public static string DefaultDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorkTime");
 
-    private string LogPath => Path.Combine(directory, "events.log");
+    public string LogPath => Path.Combine(directory, "events.log");
     private string HeartbeatPath => Path.Combine(directory, "heartbeat");
 
     public void Append(StateChange change)
