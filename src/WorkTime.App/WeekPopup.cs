@@ -77,7 +77,7 @@ internal sealed class WeekPopup : Form
         _shownDay = Today(now);
         Render(now);
         Show();
-        PlaceAboveTray();
+        PlaceNextToTray();
         Activate();
     }
 
@@ -103,10 +103,10 @@ internal sealed class WeekPopup : Form
         Render(DateTimeOffset.Now);
     }
 
-    private void PlaceAboveTray()
+    private void PlaceNextToTray()
     {
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Location = new Point(area.Right - Width - 8, area.Bottom - Height - 8);
+        var cursor = Cursor.Position;
+        Location = PopupPlacement.Place(Screen.FromPoint(cursor).WorkingArea, cursor, Size);
     }
 
     private static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
