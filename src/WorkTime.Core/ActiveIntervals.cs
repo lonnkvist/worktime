@@ -3,23 +3,28 @@ namespace WorkTime.Core;
 public static class ActiveIntervals
 {
     /// <summary>
-    /// Turns state changes into the intervals spent active. Changes are ordered by time,
-    /// repeated states are ignored, and an interval still open at the end closes at <paramref name="now"/>.
+    /// Turns state changes, in the order they were written, into the intervals spent active.
+    /// A timestamp earlier than the one before it (clock set back) counts as happening at that
+    /// earlier line's time, so a clock jump can undercount but never overcount. Repeated states
+    /// are ignored, and an interval still open at the end closes at <paramref name="now"/>.
     /// </summary>
     public static IReadOnlyList<Interval> From(IEnumerable<StateChange> changes, DateTimeOffset now)
     {
         var intervals = new List<Interval>();
         DateTimeOffset? openSince = null;
+        var latest = DateTimeOffset.MinValue;
 
-        foreach (var change in changes.OrderBy(c => c.At))
+        foreach (var change in changes)
         {
+            latest = change.At > latest ? change.At : latest;
+
             switch (change.State, openSince)
             {
                 case (ActivityState.Active, null):
-                    openSince = change.At;
+                    openSince = latest;
                     break;
                 case (ActivityState.Away, { } start):
-                    AddIfPositive(start, change.At);
+                    AddIfPositive(start, latest);
                     openSince = null;
                     break;
             }

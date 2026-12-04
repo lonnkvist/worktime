@@ -3,6 +3,7 @@ namespace WorkTime.Core;
 /// <summary>
 /// Derives active or away from lock, sleep and idle signals. Each signal returns the
 /// <see cref="StateChange"/> to record, or null when the derived state did not change.
+/// A change is never stamped earlier than the previous one, so a backdated idle cannot precede a resume or unlock.
 /// </summary>
 public sealed class ActivityTracker(TimeSpan idleThreshold)
 {
@@ -13,6 +14,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
     private bool _locked;
     private bool _asleep;
     private bool _idle;
+    private DateTimeOffset _lastChangeAt = DateTimeOffset.MinValue;
 
     public ActivityState State { get; private set; } = ActivityState.Away;
 
@@ -81,6 +83,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
             return null;
 
         State = derived;
-        return new StateChange(at, derived, reason);
+        _lastChangeAt = at > _lastChangeAt ? at : _lastChangeAt;
+        return new StateChange(_lastChangeAt, derived, reason);
     }
 }

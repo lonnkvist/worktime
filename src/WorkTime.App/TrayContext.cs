@@ -12,6 +12,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly EventStore _store = new(EventStore.DefaultDirectory);
     private readonly ActivityTracker _tracker = new(ActivityTracker.DefaultIdleThreshold);
+    private readonly PendingWriter _writer;
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _autostartItem;
     private readonly WeekPopup _popup;
@@ -19,6 +20,8 @@ internal sealed class TrayContext : ApplicationContext
 
     public TrayContext()
     {
+        _writer = new PendingWriter(_store.Append);
+
         var firstRun = !File.Exists(_store.LogPath);
         _store.RecoverAfterCrash();
         if (firstRun && Environment.ProcessPath is { } exePath)
@@ -41,7 +44,7 @@ internal sealed class TrayContext : ApplicationContext
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
-        SystemEvents.SessionEnding += OnSessionEnding;
+        SystemEvents.SessionEnded += OnSessionEnded;
 
         _timer.Tick += (_, _) => Poll();
         _timer.Start();
@@ -51,14 +54,25 @@ internal sealed class TrayContext : ApplicationContext
     private void Poll()
     {
         var now = DateTimeOffset.Now;
+        _writer.Flush();
         Record(_tracker.IdleCheck(now, NativeIdle.LastInput(now)));
-        _store.WriteHeartbeat(now);
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
-        _icon.Text = $"Today {Formatting.HoursMinutes(WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone))}";
+        // The log or heartbeat can be briefly locked (backup, antivirus, opened in an editor): skip this poll's
+        // heartbeat or tooltip and try again on the next one; failed state changes wait in the PendingWriter.
+        try
+        {
+            _store.WriteHeartbeat(now);
 
-        if (_popup.Visible)
-            _popup.Render(now);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
+            _icon.Text = $"Today {Formatting.HoursMinutes(WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone))}";
+
+            if (_popup.Visible)
+                _popup.Render(now);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+        }
     }
 
     private WeekSummary Summarize(DateOnly anyDayInWeek, DateTimeOffset now)
@@ -66,11 +80,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private IReadOnlyList<Interval> Intervals(DateTimeOffset now) => ActiveIntervals.From(_store.ReadAll(), now);
 
-    private void Record(StateChange? change)
-    {
-        if (change is not null)
-            _store.Append(change);
-    }
+    private void Record(StateChange? change) => _writer.Record(change);
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
@@ -98,7 +108,8 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    private void OnSessionEnding(object? sender, SessionEndingEventArgs e) => Record(_tracker.Exit(DateTimeOffset.Now));
+    // SessionEnded, not SessionEnding: a shutdown another app vetoes must not end tracking.
+    private void OnSessionEnded(object? sender, SessionEndedEventArgs e) => Record(_tracker.Exit(DateTimeOffset.Now));
 
     private void OnIconClick(object? sender, MouseEventArgs e)
     {
@@ -126,7 +137,7 @@ internal sealed class TrayContext : ApplicationContext
 
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        SystemEvents.SessionEnding -= OnSessionEnding;
+        SystemEvents.SessionEnded -= OnSessionEnded;
 
         _timer.Dispose();
         _icon.Visible = false;

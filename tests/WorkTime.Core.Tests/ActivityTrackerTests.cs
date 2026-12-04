@@ -67,6 +67,18 @@ public class ActivityTrackerTests
     }
 
     [Fact]
+    public void Idle_after_resume_is_never_stamped_before_the_resume()
+    {
+        var tracker = StartedTracker();
+        tracker.Suspend(At(12));
+        tracker.Resume(At(13));
+
+        Assert.Equal(
+            new StateChange(At(13), ActivityState.Away, "idle"),
+            tracker.IdleCheck(At(13, 5), lastInput: At(11, 59)));
+    }
+
+    [Fact]
     public void Resume_while_locked_stays_away()
     {
         var tracker = StartedTracker();

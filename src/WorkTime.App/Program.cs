@@ -9,6 +9,8 @@ internal static class Program
         if (!isFirstInstance)
             return;
 
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ErrorLog.Write(e.Exception);
         ApplicationConfiguration.Initialize();
         Application.Run(new TrayContext());
     }

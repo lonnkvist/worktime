@@ -28,18 +28,24 @@ public class ActiveIntervalsTests
             ActiveIntervals.From([Active(At(8))], At(9, 30)));
 
     [Fact]
-    public void Out_of_order_lines_are_sorted()
-        => Assert.Equal(
-            [new Interval(At(8), At(12))],
-            ActiveIntervals.From([Away(At(12)), Active(At(8))], LateNow));
+    public void Earlier_stamped_line_counts_as_happening_when_written()
+        => Assert.Empty(ActiveIntervals.From([Away(At(12)), Active(At(8))], At(8, 30)));
 
     [Fact]
-    public void Clock_set_back_never_yields_negative_duration()
+    public void Clock_set_back_while_active_does_not_leave_interval_open()
+    {
+        var nextMorning = At(10).AddHours(21);
+
+        Assert.Empty(ActiveIntervals.From([Active(At(10)), Away(At(9, 45))], nextMorning));
+    }
+
+    [Fact]
+    public void Clock_set_back_never_yields_negative_duration_or_overcounts()
     {
         var intervals = ActiveIntervals.From([Active(At(10)), Away(At(9)), Active(At(9, 30))], At(11));
 
         Assert.All(intervals, interval => Assert.True(interval.Duration >= TimeSpan.Zero));
-        Assert.Equal(TimeSpan.FromMinutes(90), intervals.Aggregate(TimeSpan.Zero, (sum, i) => sum + i.Duration));
+        Assert.Equal(TimeSpan.FromHours(1), intervals.Aggregate(TimeSpan.Zero, (sum, i) => sum + i.Duration));
     }
 
     [Fact]
