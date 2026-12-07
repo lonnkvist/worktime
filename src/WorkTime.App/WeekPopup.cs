@@ -7,6 +7,11 @@ internal sealed class WeekPopup : Form
 {
     private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(300);
 
+    // Chevrons from Segoe Fluent Icons, the Windows 11 system icon font.
+    private static readonly string ChevronLeft = char.ConvertFromUtf32(0xE76B);
+    private static readonly string ChevronRight = char.ConvertFromUtf32(0xE76C);
+    private static readonly Font IconFont = new("Segoe Fluent Icons", 9);
+
     private readonly Func<DateOnly, DateTimeOffset, WeekSummary> _summarize;
     private readonly Label _header = new() { AutoSize = true, Anchor = AnchorStyles.None, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
     private readonly Label[] _dayNames = new Label[7];
@@ -32,10 +37,8 @@ internal sealed class WeekPopup : Form
         Padding = new Padding(12);
         Font = new Font("Segoe UI", 10);
 
-        var previous = new Button { Text = "<", Width = 32, FlatStyle = FlatStyle.Flat };
-        var next = new Button { Text = ">", Width = 32, FlatStyle = FlatStyle.Flat };
-        previous.Click += (_, _) => ShiftWeek(-7);
-        next.Click += (_, _) => ShiftWeek(7);
+        var previous = ArrowButton(ChevronLeft, "Previous week", () => ShiftWeek(-7));
+        var next = ArrowButton(ChevronRight, "Next week", () => ShiftWeek(7));
 
         var header = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Dock = DockStyle.Top };
         header.Controls.Add(previous, 0, 0);
@@ -119,6 +122,27 @@ internal sealed class WeekPopup : Form
                 + (day.Date == today ? "   (today, live)" : "");
         }
         _total.Text = Formatting.HoursMinutes(week.Total);
+    }
+
+    private static Button ArrowButton(string glyph, string tooltip, Action onClick)
+    {
+        var button = new Button
+        {
+            Text = glyph,
+            Font = IconFont,
+            Size = new Size(28, 28),
+            Anchor = AnchorStyles.None,
+            FlatStyle = FlatStyle.Flat,
+            TabStop = false,
+            Cursor = Cursors.Hand,
+            AccessibleName = tooltip,
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = SystemColors.ControlLight;
+        button.FlatAppearance.MouseDownBackColor = SystemColors.ControlDark;
+        button.Click += (_, _) => onClick();
+        new ToolTip().SetToolTip(button, tooltip);
+        return button;
     }
 
     private void ShiftWeek(int days)
