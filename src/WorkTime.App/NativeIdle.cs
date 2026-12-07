@@ -12,8 +12,8 @@ internal static partial class NativeIdle
         if (!GetLastInputInfo(ref info))
             return now;
 
-        // GetTickCount, not Environment.TickCount: on .NET 11 the latter runs on a different clock
-        // than GetLastInputInfo's tick count (measured 37 days apart on a 21-day uptime).
+        // GetTickCount, not Environment.TickCount: GetLastInputInfo is documented against GetTickCount, and
+        // Environment.TickCount was measured on a different clock under .NET 11 (37 days apart on a 21-day uptime).
         return now - IdleTime.Elapsed(GetTickCount(), info.Time);
     }
 

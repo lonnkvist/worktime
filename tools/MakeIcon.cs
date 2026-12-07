@@ -1,4 +1,4 @@
-#:property TargetFramework=net11.0-windows
+#:property TargetFramework=net10.0-windows
 #:property UseWindowsForms=true
 #:property PublishAot=false
 #:property PublishTrimmed=false

@@ -27,7 +27,7 @@ use only, not timesheets.
 ## Constraints
 
 - Windows 11, per-user, runs without elevation.
-- C# on .NET 11 (`net11.0-windows`), WinForms.
+- C# on .NET 10 (`net10.0-windows`), WinForms.
 - Times shown in Europe/Oslo.
 
 ## Approaches
