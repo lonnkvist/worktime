@@ -79,7 +79,7 @@ internal sealed class TrayContext : ApplicationContext
         var lastInput = NativeIdle.LastInput(now);
         _writer.Flush();
         Record(_tracker.IdleCheck(now, lastInput));
-        if (_pausedAt is { } pausedAt && Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local))
+        if (_pausedAt is { } pausedAt && Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local, _settings.PauseEndsAt))
             EndPause(now);
         ResetClockReference(now);
 
@@ -209,13 +209,13 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    /// <summary>A pause still on from a previous run carries over, unless it has already passed 06:00.</summary>
+    /// <summary>A pause still on from a previous run carries over, unless it has already passed the pause end time.</summary>
     private void RestorePause(DateTimeOffset now)
     {
         if (_pauseStore.Load() is not { } pausedAt)
             return;
 
-        if (Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local))
+        if (Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local, _settings.PauseEndsAt))
         {
             ClearPauseFile();
             return;

@@ -20,7 +20,13 @@ public sealed class PauseTests : IDisposable
     [InlineData(7, 7, 7, 23, 0, false)]
     [InlineData(7, 7, 8, 6, 0, true)]
     public void Pause_ends_at_the_first_six_am_after_it_started(int pausedDay, int pausedHour, int nowDay, int nowHour, int nowMinute, bool ended)
-        => Assert.Equal(ended, Pause.HasExpired(At(pausedDay, pausedHour), At(nowDay, nowHour, nowMinute), Oslo));
+        => Assert.Equal(ended, Pause.HasExpired(At(pausedDay, pausedHour), At(nowDay, nowHour, nowMinute), Oslo, new TimeOnly(6, 0)));
+
+    [Theory]
+    [InlineData(8, 7, 29, false)]
+    [InlineData(8, 7, 30, true)]
+    public void Pause_end_time_is_configurable(int nowDay, int nowHour, int nowMinute, bool ended)
+        => Assert.Equal(ended, Pause.HasExpired(At(7, 22), At(nowDay, nowHour, nowMinute), Oslo, new TimeOnly(7, 30)));
 
     [Fact]
     public void Store_round_trips_the_pause_start()

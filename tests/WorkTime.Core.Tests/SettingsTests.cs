@@ -16,8 +16,8 @@ public sealed class SettingsTests : IDisposable
     private string SettingsPath => Path.Combine(_directory, "settings.json");
 
     [Fact]
-    public void Defaults_are_eight_hours_and_five_minutes()
-        => Assert.Equal(new Settings(TimeSpan.FromHours(8), TimeSpan.FromMinutes(5)), Settings.Default);
+    public void Defaults_are_eight_hours_five_minutes_and_six_am()
+        => Assert.Equal(new Settings(TimeSpan.FromHours(8), TimeSpan.FromMinutes(5), new TimeOnly(6, 0)), Settings.Default);
 
     [Fact]
     public void Missing_file_gives_defaults()
@@ -26,7 +26,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Save_then_Load_round_trips()
     {
-        var settings = new Settings(TimeSpan.FromHours(7.5), TimeSpan.FromMinutes(10));
+        var settings = new Settings(TimeSpan.FromHours(7.5), TimeSpan.FromMinutes(10), new TimeOnly(5, 30));
 
         _store.Save(settings);
 
@@ -36,11 +36,12 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void File_is_readable_json()
     {
-        _store.Save(new Settings(TimeSpan.FromHours(7.5), TimeSpan.FromMinutes(10)));
+        _store.Save(new Settings(TimeSpan.FromHours(7.5), TimeSpan.FromMinutes(10), new TimeOnly(5, 30)));
 
         var json = File.ReadAllText(SettingsPath);
         Assert.Contains("\"dailyLimitHours\": 7.5", json);
         Assert.Contains("\"idleMinutes\": 10", json);
+        Assert.Contains("\"pauseEndsAt\": \"05:30\"", json);
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class SettingsTests : IDisposable
         Directory.CreateDirectory(_directory);
         File.WriteAllText(SettingsPath, """{ "idleMinutes": 15 }""");
 
-        Assert.Equal(new Settings(TimeSpan.FromHours(8), TimeSpan.FromMinutes(15)), _store.Load());
+        Assert.Equal(Settings.Default with { IdleThreshold = TimeSpan.FromMinutes(15) }, _store.Load());
     }
 
     [Theory]
@@ -69,7 +70,20 @@ public sealed class SettingsTests : IDisposable
         Directory.CreateDirectory(_directory);
         File.WriteAllText(SettingsPath, $$"""{ "dailyLimitHours": {{hours.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "idleMinutes": {{minutes}} }""");
 
-        Assert.Equal(new Settings(TimeSpan.FromHours(expectedHours), TimeSpan.FromMinutes(expectedMinutes)), _store.Load());
+        Assert.Equal(
+            Settings.Default with { DailyLimit = TimeSpan.FromHours(expectedHours), IdleThreshold = TimeSpan.FromMinutes(expectedMinutes) },
+            _store.Load());
+    }
+
+    [Theory]
+    [InlineData("25:00")]
+    [InlineData("6am")]
+    public void Invalid_pause_end_time_keeps_the_default(string value)
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(SettingsPath, $$"""{ "pauseEndsAt": "{{value}}" }""");
+
+        Assert.Equal(Settings.Default, _store.Load());
     }
 
     [Theory]

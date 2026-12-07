@@ -10,7 +10,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 - Tray tooltip shows today's total.
 - Click the tray icon for a Monday–Sunday summary, with arrows to browse earlier weeks.
 - The tray icon turns red once today goes over 8 hours (configurable).
-- **Pause tracking** from the tray menu while using the computer for non-work things. The icon turns grey. A pause still on at 06:00 ends by itself, in case you forgot to unpause the evening before.
+- **Pause tracking** from the tray menu while using the computer for non-work things. The icon turns grey. A pause still on at 06:00 (configurable) ends by itself, in case you forgot to unpause the evening before.
 - Needs no admin rights: no service, no audit policy changes.
 
 ## How time is counted
@@ -20,7 +20,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 | Unlock, wake from sleep, input after idling | Active |
 | Lock, sleep | Away, from your last input |
 | No input for the idle timeout (5 minutes by default) | Away, from your last input |
-| Pause tracking | Away until you unpause, or until 06:00 |
+| Pause tracking | Away until you unpause, or until the pause end time (06:00 by default) |
 | Log off, shut down, exit | Away |
 
 - Days run midnight to midnight in the computer's time zone, and follow it if it changes. Weeks run Monday to Sunday (ISO weeks).
@@ -37,6 +37,7 @@ Right-click the tray icon and choose **Settings…**:
 |---|---|---|
 | Turn the icon red after (hours a day) | 8 | 0.5–24 |
 | Count as away after no input for (minutes) | 5 | 1–60 |
+| End a forgotten pause at | 06:00 | any time of day |
 
 Changes apply immediately and are saved to `settings.json` in the data folder.
 
@@ -60,7 +61,7 @@ Everything is stored in `%LOCALAPPDATA%\WorkTime` (right-click menu > **Open dat
 | File | Contents |
 |---|---|
 | `events.log` | One line per state change: `<ISO 8601 timestamp> <active\|away> <reason>`. Append-only; history is computed from it. |
-| `settings.json` | Daily limit and idle timeout, e.g. `{ "dailyLimitHours": 8, "idleMinutes": 5 }`. |
+| `settings.json` | Daily limit, idle timeout and pause end time, e.g. `{ "dailyLimitHours": 8, "idleMinutes": 5, "pauseEndsAt": "06:00" }`. |
 | `heartbeat` | Last input time while active, used for crash recovery. |
 | `errors.log` | Unexpected errors, capped at about 1 MB (`errors.old.log` holds the previous one). |
 | `paused` | When the current pause began; exists only while paused, so a pause survives a restart. |

@@ -4,18 +4,15 @@ namespace WorkTime.Core;
 
 public static class Pause
 {
-    /// <summary>A pause forgotten overnight ends at this local time of day.</summary>
-    public static readonly TimeOnly EndsAt = new(6, 0);
-
-    /// <summary>True once <paramref name="now"/> has reached the first <see cref="EndsAt"/> after the pause began.</summary>
-    public static bool HasExpired(DateTimeOffset pausedAt, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>True once <paramref name="now"/> has reached the first <paramref name="endsAt"/> (local time) after the pause began.</summary>
+    public static bool HasExpired(DateTimeOffset pausedAt, DateTimeOffset now, TimeZoneInfo zone, TimeOnly endsAt)
     {
         var localPause = TimeZoneInfo.ConvertTime(pausedAt, zone);
         var endDay = DateOnly.FromDateTime(localPause.DateTime);
-        if (TimeOnly.FromDateTime(localPause.DateTime) >= EndsAt)
+        if (TimeOnly.FromDateTime(localPause.DateTime) >= endsAt)
             endDay = endDay.AddDays(1);
 
-        var localEnd = endDay.ToDateTime(EndsAt);
+        var localEnd = endDay.ToDateTime(endsAt);
         return now >= new DateTimeOffset(localEnd, zone.GetUtcOffset(localEnd));
     }
 }
