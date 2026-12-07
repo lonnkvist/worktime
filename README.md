@@ -21,7 +21,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 | No input for 5 minutes | Away, from your last input |
 | Log off, shut down, exit | Away |
 
-- Days run midnight to midnight in Europe/Oslo time. Weeks run Monday to Sunday (ISO weeks).
+- Days run midnight to midnight in the computer's time zone, and follow it if it changes. Weeks run Monday to Sunday (ISO weeks).
 - Idle minutes before a lock, sleep or idle timeout are not counted.
 - After a crash or power loss, the open stretch is closed at your last input.
 - Clock changes are detected: a clock jump is not counted as working time.

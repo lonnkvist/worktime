@@ -7,10 +7,10 @@ internal sealed class WeekPopup : Form
 {
     private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(300);
 
-    // Chevrons from Segoe Fluent Icons, the Windows 11 system icon font.
+    // Chevrons from Segoe MDL2 Assets, the system icon font on Windows 10 and 11 (same code points as Segoe Fluent Icons).
     private static readonly string ChevronLeft = char.ConvertFromUtf32(0xE76B);
     private static readonly string ChevronRight = char.ConvertFromUtf32(0xE76C);
-    private static readonly Font IconFont = new("Segoe Fluent Icons", 9);
+    private static readonly Font IconFont = new("Segoe MDL2 Assets", 9);
 
     private readonly Func<DateOnly, DateTimeOffset, WeekSummary> _summarize;
     private readonly Label _header = new() { AutoSize = true, Anchor = AnchorStyles.None, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
@@ -157,5 +157,5 @@ internal sealed class WeekPopup : Form
         Location = PopupPlacement.Place(Screen.FromPoint(cursor).WorkingArea, cursor, Size);
     }
 
-    private static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
+    private static DateOnly Today(DateTimeOffset now) => LocalDay.Of(now);
 }

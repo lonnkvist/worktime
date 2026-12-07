@@ -76,8 +76,7 @@ internal sealed class TrayContext : ApplicationContext
             if (Heartbeat.ValueFor(_tracker.State, _writer.PendingCount, now, lastInput) is { } beat)
                 _store.WriteHeartbeat(beat);
 
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Oslo.Zone).DateTime);
-            var todayActive = WeekCalculator.ForDay(today, Intervals(now), Oslo.Zone);
+            var todayActive = WeekCalculator.ForDay(LocalDay.Of(now), Intervals(now), TimeZoneInfo.Local);
             _icon.Text = $"Today {Formatting.HoursMinutes(todayActive)}";
             ShowOverLimit(DailyLimit.IsExceeded(todayActive));
 
@@ -91,7 +90,7 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     private WeekSummary Summarize(DateOnly anyDayInWeek, DateTimeOffset now)
-        => WeekCalculator.For(anyDayInWeek, Intervals(now), Oslo.Zone);
+        => WeekCalculator.For(anyDayInWeek, Intervals(now), TimeZoneInfo.Local);
 
     private IReadOnlyList<Interval> Intervals(DateTimeOffset now) => ActiveIntervals.From(_store.ReadAll(), now);
 
@@ -129,8 +128,10 @@ internal sealed class TrayContext : ApplicationContext
     // SessionEnded, not SessionEnding: a shutdown another app vetoes must not end tracking.
     private void OnSessionEnded(object? sender, SessionEndedEventArgs e) => Record(_tracker.Exit(DateTimeOffset.Now));
 
+    // Also raised when the time zone changes: drop the cached local zone so days follow the new one.
     private void OnTimeChanged(object? sender, EventArgs e)
     {
+        TimeZoneInfo.ClearCachedData();
         var now = DateTimeOffset.Now;
         var expectedNow = _referenceWall + Stopwatch.GetElapsedTime(_referenceTimestamp);
         foreach (var change in _tracker.ClockChanged(expectedNow, now))

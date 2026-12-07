@@ -28,7 +28,7 @@ use only, not timesheets.
 
 - Windows 11, per-user, runs without elevation.
 - C# on .NET 10 (`net10.0-windows`), WinForms.
-- Times shown in Europe/Oslo.
+- Times shown in the machine's local time zone (was Europe/Oslo until 2026-12-07).
 
 ## Approaches
 
@@ -43,7 +43,7 @@ use only, not timesheets.
 ## Decided
 
 - **Active** means unlocked, awake, and input within the last 5 minutes.
-- **Day boundary:** midnight Europe/Oslo. Intervals that cross midnight are
+- **Day boundary:** local midnight in the machine's time zone. Intervals that cross midnight are
   split between the two days.
 - **Week:** Monday to Sunday.
 - **Summary location:** tray icon with a popup.
@@ -88,7 +88,7 @@ heartbeat time. This caps what a crash or power loss can overcount at 30 s.
 ### Calculation
 
 The core library has no UI or OS dependencies. It turns the event lines
-into active intervals and clips them to Oslo days and Monday-to-Sunday weeks.
+into active intervals and clips them to local days and Monday-to-Sunday weeks.
 It is unit tested, including midnight crossings, DST transitions, crash
 recovery, and duplicate or out-of-order lines.
 
