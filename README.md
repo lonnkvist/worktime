@@ -10,6 +10,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 - Tray tooltip shows today's total.
 - Click the tray icon for a Monday–Sunday summary, with arrows to browse earlier weeks.
 - The tray icon turns red once today goes over 8 hours (configurable).
+- **Pause tracking** from the tray menu while using the computer for non-work things. The icon turns grey. A pause still on at 06:00 ends by itself, in case you forgot to unpause the evening before.
 - Needs no admin rights: no service, no audit policy changes.
 
 ## How time is counted
@@ -19,6 +20,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 | Unlock, wake from sleep, input after idling | Active |
 | Lock, sleep | Away, from your last input |
 | No input for the idle timeout (5 minutes by default) | Away, from your last input |
+| Pause tracking | Away until you unpause, or until 06:00 |
 | Log off, shut down, exit | Away |
 
 - Days run midnight to midnight in the computer's time zone, and follow it if it changes. Weeks run Monday to Sunday (ISO weeks).
@@ -61,6 +63,7 @@ Everything is stored in `%LOCALAPPDATA%\WorkTime` (right-click menu > **Open dat
 | `settings.json` | Daily limit and idle timeout, e.g. `{ "dailyLimitHours": 8, "idleMinutes": 5 }`. |
 | `heartbeat` | Last input time while active, used for crash recovery. |
 | `errors.log` | Unexpected errors, capped at about 1 MB (`errors.old.log` holds the previous one). |
+| `paused` | When the current pause began; exists only while paused, so a pause survives a restart. |
 | `initialised` | Marks that the first run has set up autostart. |
 
 Nothing leaves the machine.

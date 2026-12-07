@@ -24,7 +24,10 @@ internal sealed class TrayContext : ApplicationContext
     private DateTimeOffset _referenceWall;
     private long _referenceTimestamp;
 
-    private bool _overLimit;
+    private readonly PauseStore _pauseStore = new(EventStore.DefaultDirectory);
+    private readonly ToolStripMenuItem _pauseItem;
+    private DateTimeOffset? _pausedAt;
+    private ClockStyle _iconStyle = ClockStyle.Normal;
 
     public TrayContext()
     {
@@ -41,16 +44,20 @@ internal sealed class TrayContext : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add(_autostartItem);
         menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
+        _pauseItem = new ToolStripMenuItem("Pause tracking", null, (_, _) => TogglePause());
+        menu.Items.Insert(0, _pauseItem);
+        menu.Items.Insert(1, new ToolStripSeparator());
         menu.Items.Add("Open data folder", null, (_, _) => OpenDataFolder());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => _autostartItem.Checked = Autostart.IsEnabled;
 
-        _icon = new NotifyIcon { Icon = ClockIcon.Create(_overLimit), ContextMenuStrip = menu, Visible = true };
+        _icon = new NotifyIcon { Icon = ClockIcon.Create(_iconStyle), ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += OnIconClick;
 
         var now = DateTimeOffset.Now;
         ResetClockReference(now);
+        RestorePause(now);
         Record(_tracker.Start(now));
 
         // Subscribed after the popup and menu exist, so the WinForms synchronization context is installed
@@ -72,6 +79,8 @@ internal sealed class TrayContext : ApplicationContext
         var lastInput = NativeIdle.LastInput(now);
         _writer.Flush();
         Record(_tracker.IdleCheck(now, lastInput));
+        if (_pausedAt is { } pausedAt && Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local))
+            EndPause(now);
         ResetClockReference(now);
 
         // The log or heartbeat can be briefly locked (backup, antivirus, opened in an editor): skip this poll's
@@ -82,8 +91,10 @@ internal sealed class TrayContext : ApplicationContext
                 _store.WriteHeartbeat(beat);
 
             var todayActive = WeekCalculator.ForDay(LocalDay.Of(now), Intervals(now), TimeZoneInfo.Local);
-            _icon.Text = $"Today {Formatting.HoursMinutes(todayActive)}";
-            ShowOverLimit(_settings.IsOverDailyLimit(todayActive));
+            _icon.Text = (_tracker.IsPaused ? "Paused · " : "") + $"Today {Formatting.HoursMinutes(todayActive)}";
+            ShowIconStyle(_tracker.IsPaused ? ClockStyle.Paused
+                : _settings.IsOverDailyLimit(todayActive) ? ClockStyle.OverLimit
+                : ClockStyle.Normal);
 
             if (_popup.Visible)
                 _popup.Render(now);
@@ -154,19 +165,19 @@ internal sealed class TrayContext : ApplicationContext
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => ReplaceIcon();
 
     // Red once today goes over the daily limit; redrawn only when that changes, not every poll.
-    private void ShowOverLimit(bool overLimit)
+    private void ShowIconStyle(ClockStyle style)
     {
-        if (overLimit == _overLimit)
+        if (style == _iconStyle)
             return;
 
-        _overLimit = overLimit;
+        _iconStyle = style;
         ReplaceIcon();
     }
 
     private void ReplaceIcon()
     {
         var old = _icon.Icon;
-        _icon.Icon = ClockIcon.Create(_overLimit);
+        _icon.Icon = ClockIcon.Create(_iconStyle);
         old?.Dispose();
     }
 
@@ -195,6 +206,68 @@ internal sealed class TrayContext : ApplicationContext
         else if (Autostart.TargetPath is { } target && !File.Exists(target))
         {
             Autostart.Enable(exePath);
+        }
+    }
+
+    /// <summary>A pause still on from a previous run carries over, unless it has already passed 06:00.</summary>
+    private void RestorePause(DateTimeOffset now)
+    {
+        if (_pauseStore.Load() is not { } pausedAt)
+            return;
+
+        if (Pause.HasExpired(pausedAt, now, TimeZoneInfo.Local))
+        {
+            ClearPauseFile();
+            return;
+        }
+
+        _pausedAt = pausedAt;
+        _tracker.Pause(now);
+        _pauseItem.Checked = true;
+    }
+
+    private void TogglePause()
+    {
+        var now = DateTimeOffset.Now;
+        if (_tracker.IsPaused)
+        {
+            EndPause(now);
+        }
+        else
+        {
+            Record(_tracker.Pause(now));
+            _pausedAt = now;
+            _pauseItem.Checked = true;
+            try
+            {
+                _pauseStore.Save(now);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ErrorLog.Write(e); // The pause still holds until WorkTime restarts.
+            }
+        }
+
+        Poll();
+    }
+
+    private void EndPause(DateTimeOffset now)
+    {
+        Record(_tracker.Unpause(now));
+        _pausedAt = null;
+        _pauseItem.Checked = false;
+        ClearPauseFile();
+    }
+
+    private void ClearPauseFile()
+    {
+        try
+        {
+            _pauseStore.Clear();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
         }
     }
 

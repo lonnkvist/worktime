@@ -95,6 +95,27 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         return [closeOnOldClock, new StateChange(now, ActivityState.Active, "clock")];
     }
 
+    public bool IsPaused { get; private set; }
+
+    /// <summary>Not working, even if unlocked and in use. Holds until <see cref="Unpause"/>.</summary>
+    public StateChange? Pause(DateTimeOffset at)
+    {
+        if (_exited)
+            return null;
+
+        IsPaused = true;
+        return Transition(at, "pause");
+    }
+
+    public StateChange? Unpause(DateTimeOffset at)
+    {
+        if (_exited)
+            return null;
+
+        IsPaused = false;
+        return Transition(at, "unpause");
+    }
+
     public StateChange? Exit(DateTimeOffset at)
     {
         if (_exited)
@@ -113,7 +134,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         if (_exited)
             return null;
 
-        var derived = _running && !_locked && _asleepSince is null && !_idle ? ActivityState.Active : ActivityState.Away;
+        var derived = _running && !IsPaused && !_locked && _asleepSince is null && !_idle ? ActivityState.Active : ActivityState.Away;
         if (derived == State)
             return null;
 

@@ -12,7 +12,7 @@ using WorkTime.App;
 int[] sizes = [16, 20, 24, 32, 40, 48, 64, 256];
 var images = sizes.Select(size =>
 {
-    using var bitmap = ClockIcon.Draw(size, overLimit: false);
+    using var bitmap = ClockIcon.Draw(size, ClockStyle.Normal);
     using var png = new MemoryStream();
     bitmap.Save(png, ImageFormat.Png);
     return (Size: size, Png: png.ToArray());

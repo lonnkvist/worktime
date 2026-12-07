@@ -5,17 +5,18 @@ namespace WorkTime.App;
 
 /// <summary>
 /// The clock face used for the tray and, through tools/MakeIcon.cs, for the exe. A dark rim keeps it readable
-/// on light and dark taskbars. Over the daily limit the face turns red with white hands.
+/// on light and dark taskbars. Over the daily limit the face turns red with white hands; while paused it is grey.
 /// </summary>
 public static partial class ClockIcon
 {
     private static readonly Color Ink = Color.FromArgb(32, 32, 32);
     private static readonly Color Red = Color.FromArgb(211, 47, 47);
+    private static readonly Color Grey = Color.FromArgb(158, 158, 158);
 
     /// <summary>A tray icon at the current small-icon size.</summary>
-    public static Icon Create(bool overLimit)
+    public static Icon Create(ClockStyle style)
     {
-        using var bitmap = Draw(SystemInformation.SmallIconSize.Width, overLimit);
+        using var bitmap = Draw(SystemInformation.SmallIconSize.Width, style);
         var handle = bitmap.GetHicon();
         try
         {
@@ -27,7 +28,7 @@ public static partial class ClockIcon
         }
     }
 
-    public static Bitmap Draw(int size, bool overLimit)
+    public static Bitmap Draw(int size, ClockStyle style)
     {
         var bitmap = new Bitmap(size, size);
         using var g = Graphics.FromImage(bitmap);
@@ -35,13 +36,19 @@ public static partial class ClockIcon
 
         var stroke = Math.Max(1f, size / 12f);
         var face = new RectangleF(stroke / 2, stroke / 2, size - stroke - 1, size - stroke - 1);
-        using var faceBrush = new SolidBrush(overLimit ? Red : Color.White);
+        var (faceColor, handColor) = style switch
+        {
+            ClockStyle.OverLimit => (Red, Color.White),
+            ClockStyle.Paused => (Grey, Color.White),
+            _ => (Color.White, Ink),
+        };
+        using var faceBrush = new SolidBrush(faceColor);
         using var rimPen = new Pen(Ink, stroke);
         g.FillEllipse(faceBrush, face);
         g.DrawEllipse(rimPen, face);
 
         var centre = new PointF(size / 2f, size / 2f);
-        using var hands = new Pen(overLimit ? Color.White : Ink, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var hands = new Pen(handColor, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawLine(hands, centre, new PointF(centre.X, size * 0.22f));
         g.DrawLine(hands, centre, new PointF(size * 0.72f, centre.Y));
 
@@ -51,4 +58,11 @@ public static partial class ClockIcon
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DestroyIcon(IntPtr handle);
+}
+
+public enum ClockStyle
+{
+    Normal,
+    OverLimit,
+    Paused,
 }

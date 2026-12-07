@@ -45,6 +45,9 @@ use only, not timesheets.
 - **Active** means unlocked, awake, and input within the idle timeout (5 minutes by default).
 - **Settings (added 2026-12-07):** daily limit (default 8 h, 0.5–24) that turns the tray icon red, and idle
   timeout (default 5 min, 1–60), edited from the tray menu and stored in `%LOCALAPPDATA%\WorkTime\settings.json`.
+- **Pause (added 2026-12-07):** "Pause tracking" in the tray menu counts time as away until unpaused. A pause
+  ends by itself at the first 06:00 local time after it began. It survives restarts via a `paused` file.
+  The tray icon is grey while paused.
 - **Day boundary:** local midnight in the machine's time zone. Intervals that cross midnight are
   split between the two days.
 - **Week:** Monday to Sunday.

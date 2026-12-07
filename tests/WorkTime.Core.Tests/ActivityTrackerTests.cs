@@ -190,6 +190,51 @@ public class ActivityTrackerTests
     }
 
     [Fact]
+    public void Pause_goes_away_and_unpause_goes_active()
+    {
+        var tracker = StartedTracker();
+
+        Assert.Equal(new StateChange(At(18), ActivityState.Away, "pause"), tracker.Pause(At(18)));
+        Assert.True(tracker.IsPaused);
+        Assert.Equal(new StateChange(At(19), ActivityState.Active, "unpause"), tracker.Unpause(At(19)));
+        Assert.False(tracker.IsPaused);
+    }
+
+    [Fact]
+    public void Unlock_and_input_while_paused_stay_away()
+    {
+        var tracker = StartedTracker();
+        tracker.Pause(At(18));
+        tracker.Lock(At(18, 5), lastInput: At(18, 5));
+
+        Assert.Null(tracker.Unlock(At(18, 30)));
+        Assert.Null(tracker.IdleCheck(At(18, 31), lastInput: At(18, 31)));
+        Assert.Equal(ActivityState.Away, tracker.State);
+    }
+
+    [Fact]
+    public void Pause_while_locked_records_nothing_but_still_holds_after_unlock()
+    {
+        var tracker = StartedTracker();
+        tracker.Lock(At(18), lastInput: At(18));
+
+        Assert.Null(tracker.Pause(At(18, 1)));
+        Assert.Null(tracker.Unlock(At(18, 2)));
+        Assert.Equal(new StateChange(At(18, 3), ActivityState.Active, "unpause"), tracker.Unpause(At(18, 3)));
+    }
+
+    [Fact]
+    public void Unpause_while_idle_stays_away()
+    {
+        var tracker = StartedTracker();
+        tracker.Pause(At(22));
+        tracker.IdleCheck(At(23), lastInput: At(22, 10));
+
+        Assert.Null(tracker.Unpause(At(23)));
+        Assert.Equal(ActivityState.Away, tracker.State);
+    }
+
+    [Fact]
     public void Exit_goes_away_and_ends_tracking()
     {
         var tracker = StartedTracker();
