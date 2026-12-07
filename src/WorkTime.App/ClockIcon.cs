@@ -5,13 +5,13 @@ namespace WorkTime.App;
 
 /// <summary>
 /// The clock face used for the tray and, through tools/MakeIcon.cs, for the exe. A dark rim keeps it readable
-/// on light and dark taskbars. Over the daily limit the face turns red with white hands; while paused it is grey.
+/// on light and dark taskbars. Over the daily limit the face turns red with white hands; while paused it is green.
 /// </summary>
 public static partial class ClockIcon
 {
     private static readonly Color Ink = Color.FromArgb(32, 32, 32);
     private static readonly Color Red = Color.FromArgb(211, 47, 47);
-    private static readonly Color Grey = Color.FromArgb(158, 158, 158);
+    private static readonly Color Green = Color.FromArgb(56, 142, 60);
 
     /// <summary>A tray icon at the current small-icon size.</summary>
     public static Icon Create(ClockStyle style)
@@ -39,7 +39,7 @@ public static partial class ClockIcon
         var (faceColor, handColor) = style switch
         {
             ClockStyle.OverLimit => (Red, Color.White),
-            ClockStyle.Paused => (Grey, Color.White),
+            ClockStyle.Paused => (Green, Color.White),
             _ => (Color.White, Ink),
         };
         using var faceBrush = new SolidBrush(faceColor);

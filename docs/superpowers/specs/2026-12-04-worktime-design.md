@@ -47,7 +47,7 @@ use only, not timesheets.
   timeout (default 5 min, 1–60), edited from the tray menu and stored in `%LOCALAPPDATA%\WorkTime\settings.json`.
 - **Pause (added 2026-12-07):** "Pause tracking" in the tray menu counts time as away until unpaused. A pause
   ends by itself at the first pause end time (setting, default 06:00 local) after it began. It survives restarts via a `paused` file.
-  The tray icon is grey while paused.
+  The tray icon is green while paused.
 - **Day boundary:** local midnight in the machine's time zone. Intervals that cross midnight are
   split between the two days.
 - **Week:** Monday to Sunday.

@@ -10,7 +10,7 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 - Tray tooltip shows today's total.
 - Click the tray icon for a Monday–Sunday summary, with arrows to browse earlier weeks.
 - The tray icon turns red once today goes over 8 hours (configurable).
-- **Pause tracking** from the tray menu while using the computer for non-work things. The icon turns grey. A pause still on at 06:00 (configurable) ends by itself, in case you forgot to unpause the evening before.
+- **Pause tracking** from the tray menu while using the computer for non-work things. The icon turns green. A pause still on at 06:00 (configurable) ends by itself, in case you forgot to unpause the evening before.
 - Needs no admin rights: no service, no audit policy changes.
 
 ## How time is counted
