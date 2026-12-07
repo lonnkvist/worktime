@@ -67,6 +67,15 @@ public class ActivityTrackerTests
             StartedTracker().IdleCheck(At(8, 10), lastInput: At(8, 4)));
 
     [Fact]
+    public void Changed_idle_threshold_applies_to_the_next_check()
+    {
+        var tracker = StartedTracker();
+        tracker.IdleThreshold = TimeSpan.FromMinutes(15);
+
+        Assert.Null(tracker.IdleCheck(At(8, 10), lastInput: At(8, 4)));
+    }
+
+    [Fact]
     public void Under_threshold_stays_active()
         => Assert.Null(StartedTracker().IdleCheck(At(8, 10), lastInput: At(8, 6)));
 

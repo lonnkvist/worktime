@@ -42,7 +42,9 @@ use only, not timesheets.
 
 ## Decided
 
-- **Active** means unlocked, awake, and input within the last 5 minutes.
+- **Active** means unlocked, awake, and input within the idle timeout (5 minutes by default).
+- **Settings (added 2026-12-07):** daily limit (default 8 h, 0.5–24) that turns the tray icon red, and idle
+  timeout (default 5 min, 1–60), edited from the tray menu and stored in `%LOCALAPPDATA%\WorkTime\settings.json`.
 - **Day boundary:** local midnight in the machine's time zone. Intervals that cross midnight are
   split between the two days.
 - **Week:** Monday to Sunday.

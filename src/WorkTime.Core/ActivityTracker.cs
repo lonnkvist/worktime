@@ -18,6 +18,9 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
 
     public ActivityState State { get; private set; } = ActivityState.Away;
 
+    /// <summary>Can be changed while running; applies from the next idle check.</summary>
+    public TimeSpan IdleThreshold { get; set; } = idleThreshold;
+
     public StateChange? Start(DateTimeOffset at)
     {
         if (_exited)
@@ -69,7 +72,7 @@ public sealed class ActivityTracker(TimeSpan idleThreshold)
         if (!_running || _locked || _asleepSince is not null)
             return null;
 
-        _idle = now - lastInput >= idleThreshold;
+        _idle = now - lastInput >= IdleThreshold;
         return Transition(lastInput, resumed ? "resume" : _idle ? "idle" : "input");
     }
 

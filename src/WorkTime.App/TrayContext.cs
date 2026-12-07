@@ -11,7 +11,9 @@ internal sealed class TrayContext : ApplicationContext
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
 
     private readonly EventStore _store = new(EventStore.DefaultDirectory);
-    private readonly ActivityTracker _tracker = new(ActivityTracker.DefaultIdleThreshold);
+    private readonly SettingsStore _settingsStore = new(EventStore.DefaultDirectory);
+    private readonly ActivityTracker _tracker;
+    private Settings _settings;
     private readonly PendingWriter _writer;
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _autostartItem;
@@ -26,6 +28,8 @@ internal sealed class TrayContext : ApplicationContext
 
     public TrayContext()
     {
+        _settings = _settingsStore.Load();
+        _tracker = new ActivityTracker(_settings.IdleThreshold);
         _writer = new PendingWriter(_store.Append);
 
         _store.RecoverAfterCrash();
@@ -36,6 +40,7 @@ internal sealed class TrayContext : ApplicationContext
         _autostartItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleAutostart());
         var menu = new ContextMenuStrip();
         menu.Items.Add(_autostartItem);
+        menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
         menu.Items.Add("Open data folder", null, (_, _) => OpenDataFolder());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
@@ -78,7 +83,7 @@ internal sealed class TrayContext : ApplicationContext
 
             var todayActive = WeekCalculator.ForDay(LocalDay.Of(now), Intervals(now), TimeZoneInfo.Local);
             _icon.Text = $"Today {Formatting.HoursMinutes(todayActive)}";
-            ShowOverLimit(DailyLimit.IsExceeded(todayActive));
+            ShowOverLimit(_settings.IsOverDailyLimit(todayActive));
 
             if (_popup.Visible)
                 _popup.Render(now);
@@ -191,6 +196,29 @@ internal sealed class TrayContext : ApplicationContext
         {
             Autostart.Enable(exePath);
         }
+    }
+
+    private void OpenSettings()
+    {
+        using var form = new SettingsForm(_settings);
+        if (form.ShowDialog() != DialogResult.OK)
+            return;
+
+        try
+        {
+            _settingsStore.Save(form.Result);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e);
+            var message = string.Join(Environment.NewLine + Environment.NewLine,
+                "The settings could not be saved, so they apply only until WorkTime restarts.", e.Message);
+            MessageBox.Show(message, "WorkTime", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        _settings = form.Result;
+        _tracker.IdleThreshold = _settings.IdleThreshold;
+        Poll();
     }
 
     private void ToggleAutostart()

@@ -2,14 +2,14 @@
 
 A small Windows tray app that tracks how long you actually use your computer each day and shows a weekly summary.
 
-Time counts as working time while the computer is **unlocked, awake, and in use** (keyboard or mouse input within the last 5 minutes). Locked, asleep, and idle time is not counted.
+Time counts as working time while the computer is **unlocked, awake, and in use** (keyboard or mouse input within the last 5 minutes, by default). Locked, asleep, and idle time is not counted.
 
 ## Features
 
 - Starts with Windows and records automatically; there is nothing to start or stop.
 - Tray tooltip shows today's total.
 - Click the tray icon for a Monday–Sunday summary, with arrows to browse earlier weeks.
-- The tray icon turns red once today goes over 8 hours.
+- The tray icon turns red once today goes over 8 hours (configurable).
 - Needs no admin rights: no service, no audit policy changes.
 
 ## How time is counted
@@ -18,18 +18,29 @@ Time counts as working time while the computer is **unlocked, awake, and in use*
 |---|---|
 | Unlock, wake from sleep, input after idling | Active |
 | Lock, sleep | Away, from your last input |
-| No input for 5 minutes | Away, from your last input |
+| No input for the idle timeout (5 minutes by default) | Away, from your last input |
 | Log off, shut down, exit | Away |
 
 - Days run midnight to midnight in the computer's time zone, and follow it if it changes. Weeks run Monday to Sunday (ISO weeks).
 - Idle minutes before a lock, sleep or idle timeout are not counted.
 - After a crash or power loss, the open stretch is closed at your last input.
 - Clock changes are detected: a clock jump is not counted as working time.
-- Meetings or videos with no keyboard or mouse input for over 5 minutes count as away.
+- Meetings or videos with no keyboard or mouse input for longer than the idle timeout count as away.
+
+## Settings
+
+Right-click the tray icon and choose **Settings…**:
+
+| Setting | Default | Range |
+|---|---|---|
+| Turn the icon red after (hours a day) | 8 | 0.5–24 |
+| Count as away after no input for (minutes) | 5 | 1–60 |
+
+Changes apply immediately and are saved to `settings.json` in the data folder.
 
 ## Install
 
-Requires Windows 10 or 11 and the [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0).
+Requires Windows 10 or 11 and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) or later.
 
 ```powershell
 dotnet publish src/WorkTime.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\WorkTime"
@@ -47,6 +58,7 @@ Everything is stored in `%LOCALAPPDATA%\WorkTime` (right-click menu > **Open dat
 | File | Contents |
 |---|---|
 | `events.log` | One line per state change: `<ISO 8601 timestamp> <active\|away> <reason>`. Append-only; history is computed from it. |
+| `settings.json` | Daily limit and idle timeout, e.g. `{ "dailyLimitHours": 8, "idleMinutes": 5 }`. |
 | `heartbeat` | Last input time while active, used for crash recovery. |
 | `errors.log` | Unexpected errors, capped at about 1 MB (`errors.old.log` holds the previous one). |
 | `initialised` | Marks that the first run has set up autostart. |
